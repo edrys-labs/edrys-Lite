@@ -2,6 +2,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import ModuleConfigForm from '../../../../src/components/Settings/ModuleConfigForm.vue';
 import * as Utils from '../../../../src/ts/Utils';
+import { i18n } from '../../../setup';
 
 // Define interface for component's data structure
 interface ModuleConfigFormData {
@@ -523,5 +524,22 @@ describe('ModuleConfigForm Component', () => {
       );
     });
 
+    test("a label or hint given per language shows in the user's language, else en, else any", () => {
+      wrapper = createWrapper();
+      const vm = wrapper.vm as any;
+      const text = { en: 'Initial code', de: 'Startcode' };
+      i18n.global.locale.value = 'de';
+      expect(vm.fieldLabel('value', { label: text })).toBe('Startcode');
+      expect(vm.localized(text)).toBe('Startcode');
+      i18n.global.locale.value = 'uk';
+      expect(vm.localized(text)).toBe('Initial code');
+      expect(vm.localized({ es: 'Código' })).toBe('Código');
+      expect(vm.localized('plain')).toBe('plain');
+      expect(vm.localized(undefined)).toBe(undefined);
+      // not text: the key in words, no hint
+      expect(vm.fieldLabel('value', { label: { en: 42 } })).toBe('Value');
+      expect(vm.localized({ en: 42 })).toBe(undefined);
+      i18n.global.locale.value = 'en';
+    });
   });
 });

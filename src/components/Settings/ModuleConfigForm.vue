@@ -40,8 +40,8 @@
                   v-if="fieldConfig.type === 'boolean'"
                   v-model="formValues[configType][field]"
                   :label="fieldLabel(field, fieldConfig)"
-                  :hint="fieldConfig.hint"
-                  :hide-details="!fieldConfig.hint"
+                  :hint="localized(fieldConfig.hint)"
+                  :hide-details="!localized(fieldConfig.hint)"
                   persistent-hint
                   color="primary"
                   density="compact"
@@ -63,8 +63,8 @@
                       class="config-checkbox"
                     ></v-checkbox>
                   </div>
-                  <div v-if="fieldConfig.hint" class="text-caption text-grey mt-1">
-                    {{ fieldConfig.hint }}
+                  <div v-if="localized(fieldConfig.hint)" class="text-caption text-grey mt-1">
+                    {{ localized(fieldConfig.hint) }}
                   </div>
                 </div>
 
@@ -73,7 +73,7 @@
                   <div class="mb-1 field-label">{{ fieldLabel(field, fieldConfig) }}</div>
                   <v-radio-group
                     v-model="formValues[configType][field]"
-                    :hint="fieldConfig.hint"
+                    :hint="localized(fieldConfig.hint)"
                     density="compact"
                     inline
                   >
@@ -98,7 +98,7 @@
                   <v-select
                     v-model="formValues[configType][field]"
                     :items="fieldConfig.options || []"
-                    :hint="fieldConfig.hint"
+                    :hint="localized(fieldConfig.hint)"
                     persistent-hint
                     clearable
                     density="compact"
@@ -121,7 +121,7 @@
                   <v-combobox
                     v-model="formValues[configType][field]"
                     :items="fieldOptions(configType, field, fieldConfig)"
-                    :hint="fieldConfig.hint"
+                    :hint="localized(fieldConfig.hint)"
                     persistent-hint
                     clearable
                   ></v-combobox>
@@ -136,7 +136,7 @@
                   <v-text-field
                     v-model.number="formValues[configType][field]"
                     type="number"
-                    :hint="fieldConfig.hint"
+                    :hint="localized(fieldConfig.hint)"
                     max-width="200px"
                   ></v-text-field>
                 </FieldLabel>
@@ -149,7 +149,7 @@
                 >
                   <v-textarea
                     v-model="formValues[configType][field]"
-                    :hint="fieldConfig.hint"
+                    :hint="localized(fieldConfig.hint)"
                     rows="5"
                   ></v-textarea>
                 </FieldLabel>
@@ -163,7 +163,7 @@
                   <v-text-field
                     v-model="formValues[configType][field]"
                     type="date"
-                    :hint="fieldConfig.hint"
+                    :hint="localized(fieldConfig.hint)"
                     max-width="200px"
                   ></v-text-field>
                 </FieldLabel>
@@ -184,10 +184,10 @@
                         {{ formValues[configType][field] || "#000000" }}
                       </div>
                       <div
-                        v-if="fieldConfig.hint"
+                        v-if="localized(fieldConfig.hint)"
                         class="text-caption text-grey"
                       >
-                        {{ fieldConfig.hint }}
+                        {{ localized(fieldConfig.hint) }}
                       </div>
                     </div>
                   </div>
@@ -203,11 +203,11 @@
                     ></prism-editor>
                   </div>
                   <div
-                    v-if="fieldConfig.hint"
+                    v-if="localized(fieldConfig.hint)"
                     class="text-caption text-grey"
                     style="margin-top: 5px"
                   >
-                    {{ fieldConfig.hint }}
+                    {{ localized(fieldConfig.hint) }}
                   </div>
                 </div>
 
@@ -215,7 +215,7 @@
                 <FieldLabel v-else :label="fieldLabel(field, fieldConfig)" class="mt-3">
                   <v-text-field
                     v-model="formValues[configType][field]"
-                    :hint="fieldConfig.hint"
+                    :hint="localized(fieldConfig.hint)"
                   ></v-text-field>
                 </FieldLabel>
               </div>
@@ -278,11 +278,11 @@ export default {
   },
 
   setup() {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const prismHighlight = inject("prismHighlight");
     const prismLanguages = inject("prismLanguages");
-    
-    return { t, prismHighlight, prismLanguages };
+
+    return { t, locale, prismHighlight, prismLanguages };
   },
 
   data() {
@@ -392,10 +392,20 @@ export default {
       return this.t(`settings.modules.module.${key}`);
     },
 
+    // A schema `label` or `hint` is a text, or one per language:
+    // { en: "Initial code", de: "Startcode" }. Falls back to en, then any.
+    localized(text) {
+      if (!text || typeof text !== "object") return text;
+      const values = Object.values(text).filter((v) => typeof v === "string");
+      const pick = text[this.locale] ?? text.en ?? values[0];
+      return typeof pick === "string" ? pick : values[0];
+    },
+
     // A schema `label` if given, else the config key in words:
     // streamName -> "Stream name", websocketUrl -> "Websocket URL"
     fieldLabel(field, fieldConfig) {
-      if (fieldConfig?.label) return fieldConfig.label;
+      const label = this.localized(fieldConfig?.label);
+      if (label) return label;
 
       const acronyms = ["url", "id", "ip", "api", "fqbn", "mcu", "http", "mqtt", "html", "json"];
       const words = String(field)
