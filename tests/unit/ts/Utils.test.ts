@@ -169,9 +169,21 @@ describe('Utils', () => {
       (YAML.load as any).mockReturnValue({ name: 'Y', style: 'body { color: red }', main: '', body: '' });
 
       const module = await scrapeModule({ url: 'https://example.com/module.yml' });
-      const html = unescape(module.srcdoc.replace('data:text/html,', ''));
+      const html = decodeURIComponent(module.srcdoc.replace('data:text/html;charset=utf-8,', ''));
 
       expect(html).toContain('<style>body { color: red }</style>');
+      vi.unstubAllGlobals();
+    });
+
+    test('an inlined page keeps non-ASCII text (umlauts, Cyrillic, Arabic, …)', async () => {
+      const page = '<!doctype html><html><head><title>M</title><meta name="fetch" content="true"><script>const T = "Wird geladen… prüfe Завантаження جارٍ"</script></head><body></body></html>';
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve(page) }));
+
+      const module = await scrapeModule({ url: 'https://example.com/m/index.html' });
+
+      expect(module.srcdoc.startsWith('data:text/html;charset=utf-8,')).toBe(true);
+      expect(module.srcdoc).not.toContain('%u');
+      expect(decodeURIComponent(module.srcdoc.split(',').slice(1).join(','))).toContain('Wird geladen… prüfe Завантаження جارٍ');
       vi.unstubAllGlobals();
     });
 

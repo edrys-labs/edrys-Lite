@@ -204,6 +204,12 @@ function moduleDescription(moduleEl: Document): any {
   return langs.length === 1 && langs[0] === 'en' ? texts.en : langs.length ? texts : undefined
 }
 
+// A page as a data: URL. UTF-8 percent-encoding, not escape(): escape() turns
+// every non-ASCII character into %u…, which the page shows literally.
+function dataUrl(html: string): string {
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(html)
+}
+
 export async function scrapeModule(module) {
   try {
     const response = await fetch(module.url)
@@ -248,7 +254,7 @@ export async function scrapeModule(module) {
           description: yaml.description,
           icon: yaml.icon || 'mdi-widgets-outline',
           showIn: yaml['show-in'] || ['*'],
-          srcdoc: 'data:text/html,' + escape(code),
+          srcdoc: dataUrl(code),
           origin: '*',
           moduleConfig: yaml['module-config'] || '',
         })
@@ -274,7 +280,7 @@ export async function scrapeModule(module) {
           description: moduleDescription(moduleEl),
           icon: meta['icon'] || 'mdi-widgets-outline',
           showIn: (meta['show-in'] || '*').replace(/\s+/g, '').split(','), // or 'station'
-          srcdoc: 'data:text/html,' + escape(replace(content, module.url)),
+          srcdoc: dataUrl(replace(content, module.url)),
           origin: '*',
           moduleConfig: meta['module-config'] || '',
         })
