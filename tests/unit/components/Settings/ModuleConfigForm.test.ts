@@ -94,7 +94,8 @@ const stubs = {
 };
 
 // Mock parse function from Utils
-vi.mock('../../../../src/ts/Utils', () => ({
+vi.mock('../../../../src/ts/Utils', async (importOriginal) => ({
+  localized: (await importOriginal<typeof import('../../../../src/ts/Utils')>()).localized,
   parse: vi.fn((content) => {
     try {
       return JSON.parse(content);

@@ -2,6 +2,7 @@ import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import Modules from '../../../../src/components/Settings/Modules.vue';
 import { roomTile } from '../../../../src/ts/Theme';
+import { i18n } from '../../../setup';
 
 describe('Modules Settings Component', () => {
   let mockConfig;
@@ -89,12 +90,16 @@ describe('Modules Settings Component', () => {
   };
 
   // Mock the scrapeModule function
-  vi.mock('../../../../src/ts/Utils', async (importOriginal) => ({
-    roomSlot: (await importOriginal()).roomSlot,
-    scrapeModule: vi.fn().mockResolvedValue({ name: 'New Module', description: 'New Description' }),
-    validateUrl: vi.fn().mockReturnValue(true),
-    parse: vi.fn().mockReturnValue({}),
-  }));
+  vi.mock('../../../../src/ts/Utils', async (importOriginal) => {
+    const { roomSlot, localized } = await importOriginal<typeof import('../../../../src/ts/Utils')>();
+    return {
+      roomSlot,
+      localized,
+      scrapeModule: vi.fn().mockResolvedValue({ name: 'New Module', description: 'New Description' }),
+      validateUrl: vi.fn().mockReturnValue(true),
+      parse: vi.fn().mockReturnValue({}),
+    };
+  });
 
   test('renders module list', () => {
     const wrapper = createWrapper();
@@ -116,6 +121,18 @@ describe('Modules Settings Component', () => {
       rel: 'noopener noreferrer',
     });
     expect(subtitle.text()).toBe('See \ndocs');
+  });
+
+  test("shows a description given per language in the user's language", async () => {
+    mockScrapedModules[0].description = { en: 'A code editor', de: 'Ein Code-Editor' };
+    i18n.global.locale.value = 'de';
+    const wrapper = createWrapper();
+    expect(wrapper.find('.module-description').text()).toBe('Ein Code-Editor');
+
+    i18n.global.locale.value = 'uk';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.module-description').text()).toBe('A code editor');
+    i18n.global.locale.value = 'en';
   });
 
   test('handles module deletion', async () => {

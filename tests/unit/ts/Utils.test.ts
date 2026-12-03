@@ -18,6 +18,7 @@ import {
   stripPubKey,
   removeKeysStartingWithSecret,
   roomSlot,
+  localized,
 } from '../../../src/ts/Utils';
 
 vi.mock('js-yaml', () => ({
@@ -188,6 +189,42 @@ describe('Utils', () => {
       expect(module.name).toBe('<Error: exception scraping module>');
       expect(String(module.description)).toBe('Error: 404 Not Found');
       vi.unstubAllGlobals();
+    });
+
+    const htmlModule = (head: string) =>
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(`<!doctype html><html><head><title>M</title>${head}</head></html>`),
+      }));
+
+    test('a description per language: the one without lang is en', async () => {
+      htmlModule(
+        '<meta name="description" content="A code editor" />' +
+        '<meta name="description" lang="de" content="Ein Code-Editor" />'
+      );
+      const module = await scrapeModule({ url: 'https://example.com/m/index.html' });
+      expect(module.description).toEqual({ en: 'A code editor', de: 'Ein Code-Editor' });
+      vi.unstubAllGlobals();
+    });
+
+    test('a single description stays plain text, none stays undefined', async () => {
+      htmlModule('<meta name="description" content="A code editor" />');
+      expect((await scrapeModule({ url: 'https://example.com/m/index.html' })).description).toBe('A code editor');
+      htmlModule('');
+      expect((await scrapeModule({ url: 'https://example.com/m/index.html' })).description).toBeUndefined();
+      vi.unstubAllGlobals();
+    });
+  });
+
+  describe('localized', () => {
+    test("picks the locale, else en, else any text; plain text as is", () => {
+      const text = { en: 'Editor', de: 'Editor (de)', es: 'Editor (es)' };
+      expect(localized(text, 'de')).toBe('Editor (de)');
+      expect(localized(text, 'uk')).toBe('Editor');
+      expect(localized({ es: 'Editor (es)' }, 'uk')).toBe('Editor (es)');
+      expect(localized('plain', 'de')).toBe('plain');
+      expect(localized({ en: 42 }, 'en')).toBeUndefined();
+      expect(localized(undefined, 'en')).toBeUndefined();
     });
   });
 

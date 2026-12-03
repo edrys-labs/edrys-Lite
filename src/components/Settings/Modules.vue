@@ -51,7 +51,7 @@
           <div class="module-text">
             <div class="module-name">{{ localScrapedModules[index].name }}</div>
             <div class="module-description">
-              <LinkedText :text="localScrapedModules[index]?.description || t('settings.modules.noDescription')" />
+              <LinkedText :text="localized(localScrapedModules[index]?.description, locale) || t('settings.modules.noDescription')" />
             </div>
           </div>
 
@@ -207,7 +207,7 @@
 </template>
 
 <script lang="ts">
-import { scrapeModule, validateUrl, parse, roomSlot } from "../../ts/Utils";
+import { scrapeModule, validateUrl, parse, roomSlot, localized } from "../../ts/Utils";
 import { activeTheme, roomTile } from "../../ts/Theme";
 import { roomLabel, showInWithLabels } from "../../ts/RoomNames";
 import draggable from "vuedraggable";
@@ -247,7 +247,7 @@ export default {
 
   setup() {
     const { t, locale } = useI18n();
-    return { t, locale, activeTheme };
+    return { t, locale, activeTheme, localized };
   },
 
   data() {

@@ -230,7 +230,7 @@
 
 <script lang="ts">
 import { useI18n } from "vue-i18n";
-import { parse } from "../../ts/Utils";
+import { parse, localized } from "../../ts/Utils";
 import { inject } from "vue";
 import FieldLabel from "../FieldLabel.vue";
 
@@ -395,10 +395,7 @@ export default {
     // A schema `label` or `hint` is a text, or one per language:
     // { en: "Initial code", de: "Startcode" }. Falls back to en, then any.
     localized(text) {
-      if (!text || typeof text !== "object") return text;
-      const values = Object.values(text).filter((v) => typeof v === "string");
-      const pick = text[this.locale] ?? text.en ?? values[0];
-      return typeof pick === "string" ? pick : values[0];
+      return localized(text, this.locale);
     },
 
     // A schema `label` if given, else the config key in words:

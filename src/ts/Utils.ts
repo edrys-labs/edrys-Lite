@@ -181,6 +181,29 @@ export function stringify(config: any): string {
   return YAML.dump(config)
 }
 
+/**
+ * A module text that is plain, or one per language ({ en: "…", de: "…" }),
+ * in `locale`: else en, else any. Anything else gives undefined.
+ */
+export function localized(text: any, locale: string): string | undefined {
+  if (typeof text === 'string') return text
+  if (!text || typeof text !== 'object') return undefined
+  const values = Object.values(text).filter((v) => typeof v === 'string') as string[]
+  const pick = text[locale] ?? text.en
+  return typeof pick === 'string' ? pick : values[0]
+}
+
+// <meta name="description"> without lang is the default (en), one with
+// lang="de" the German one. Plain text when there is only the default.
+function moduleDescription(moduleEl: Document): any {
+  const texts: Record<string, string> = {}
+  for (const m of Array.from(moduleEl.querySelectorAll('meta[name="description"]'))) {
+    texts[m.getAttribute('lang') || 'en'] = m.getAttribute('content') || ''
+  }
+  const langs = Object.keys(texts)
+  return langs.length === 1 && langs[0] === 'en' ? texts.en : langs.length ? texts : undefined
+}
+
 export async function scrapeModule(module) {
   try {
     const response = await fetch(module.url)
@@ -248,7 +271,7 @@ export async function scrapeModule(module) {
           ...module,
           name:
             moduleEl.getElementsByTagName('title')[0].innerText || meta['name'],
-          description: meta['description'],
+          description: moduleDescription(moduleEl),
           icon: meta['icon'] || 'mdi-widgets-outline',
           showIn: (meta['show-in'] || '*').replace(/\s+/g, '').split(','), // or 'station'
           srcdoc: 'data:text/html,' + escape(replace(content, module.url)),
@@ -262,7 +285,7 @@ export async function scrapeModule(module) {
           ...module,
           name:
             moduleEl.getElementsByTagName('title')[0].innerText || meta['name'],
-          description: meta['description'],
+          description: moduleDescription(moduleEl),
           icon: meta['icon'] || 'mdi-widgets-outline',
           showIn: (meta['show-in'] || '*').replace(/\s+/g, '').split(','), // or 'station'
           moduleConfig: meta['module-config'] || '',
