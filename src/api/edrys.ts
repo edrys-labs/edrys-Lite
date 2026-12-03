@@ -11,12 +11,14 @@
  *  Edrys.liveUser (displayName is the short ID; username is the name the user chose, or null, and isn't unique)
  *  Edrys.roomLabel (the room's name for display; key data on Edrys.liveUser.room, which a rename doesn't change)
  *  Edrys.theme ('light' or 'dark', the classroom's theme; also on <html data-theme>)
+ *  Edrys.language (the user's UI language, e.g. 'en', 'de', 'ar'; also on <html lang>)
  * Functions:
  *  Edrys.sendMessage(subject, body)
  *  Edrys.onMessage(({from, subject, body}) => { // Called when a message is received in your room })
  *  Edrys.onUpdate(() => { // Called when any Edrys properties change })
  *  Edrys.onReady(() => { // Called when Edrys is ready })
  *  Edrys.onTheme((theme) => { // Called when the classroom's theme changes }), returns an unsubscribe function
+ *  Edrys.onLanguage((language) => { // Called when the user picks another language }), returns an unsubscribe function
  *  Edrys.getState(key, type, value) // Get a state from the live class
  *  Edrys.updateState(() => { // Update the state of the live class })
  *  Edrys.clearState(key) // Clear a state from the live class
@@ -110,9 +112,26 @@ function applyTheme(theme: any) {
   )
 }
 
+// The user's UI language, sent with every update and on each change. Only
+// <html lang> is set, not dir: an untranslated module would get mirrored.
+const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/
+function applyLanguage(language: any) {
+  if (typeof language !== 'string' || !LANGUAGE.test(language)) return
+  document.documentElement.lang = language
+  if (window['Edrys'].language === language) return
+
+  window['Edrys'].language = language
+  dispatchEvent(
+    new CustomEvent('$Edrys.language', {
+      bubbles: false,
+      detail: { language },
+    })
+  )
+}
+
 // The class design's main color and the text on it, sent with the theme.
 // Set over edrys-module.css's own as inline variables on <html>; anything
-// but two #rrggbb colors (Standard, or an older edrys-Lite) clears them.
+// but two #rrggbb colors (the Standard design) clears them.
 const HEX = /^#[0-9a-f]{6}$/i
 function applyAccent(accent: any) {
   const style = document.documentElement.style
@@ -179,6 +198,7 @@ window['Edrys'] = {
   module: undefined,
   class_id: undefined,
   theme: undefined,
+  language: 'en',
   _debug: false,
 
   get debug() {
@@ -226,6 +246,12 @@ window['Edrys'] = {
     const listener = (e: Event) => handler((e as CustomEvent).detail.theme)
     window.addEventListener('$Edrys.theme', listener)
     return () => window.removeEventListener('$Edrys.theme', listener)
+  },
+
+  onLanguage(handler) {
+    const listener = (e: Event) => handler((e as CustomEvent).detail.language)
+    window.addEventListener('$Edrys.language', listener)
+    return () => window.removeEventListener('$Edrys.language', listener)
   },
 
   onMessage(handler, promiscuous = false) {
@@ -593,6 +619,7 @@ window.addEventListener(
         // first: onTheme handlers read the colors
         applyAccent(e.data.accent)
         applyTheme(e.data.theme)
+        applyLanguage(e.data.language)
 
         if (e.data.users) {
           const changed =
@@ -636,13 +663,16 @@ window.addEventListener(
         applyAccent(e.data.accent)
         applyTheme(e.data.theme)
         break
+      case 'language':
+        applyLanguage(e.data.language)
+        break
       default:
         break
     }
 
     // update events are only triggered internally, if the state changes;
-    // theme events only by applyTheme, when the theme is a new one.
-    if (e.data.event !== 'update' && e.data.event !== 'theme') {
+    // theme and language events only by applyTheme/applyLanguage, on a change.
+    if (e.data.event !== 'update' && e.data.event !== 'theme' && e.data.event !== 'language') {
       dispatchEvent(
         new CustomEvent('$Edrys.' + e.data.event, {
           bubbles: false,

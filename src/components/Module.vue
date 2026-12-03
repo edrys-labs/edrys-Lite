@@ -23,10 +23,15 @@
 
 <script lang="ts">
 import { debug } from "../api/debugHandler";
+import { useI18n } from "vue-i18n";
 import { activeAccent, activeTheme } from "../ts/Theme";
 
 export default {
   name: "Module",
+  setup() {
+    const { locale } = useI18n();
+    return { locale };
+  },
   props: {
     role: {
       type: String,
@@ -85,9 +90,23 @@ export default {
     look() {
       this.sendTheme();
     },
+    locale() {
+      this.sendLanguage();
+    },
   },
 
   methods: {
+    sendLanguage() {
+      if (!this.loaded) return;
+      try {
+        this.$refs.iframe.contentWindow.postMessage(
+          { event: "language", language: this.locale },
+          this.targetOrigin()
+        );
+      } catch (e) {
+        console.error("Module language", e);
+      }
+    },
     sendTheme() {
       if (!this.loaded) return;
       try {
@@ -125,6 +144,7 @@ export default {
             class_id: this.class_id,
             theme: this.theme,
             accent: this.accent,
+            language: this.locale,
             roomLabel: this.roomLabel,
           },
           this.targetOrigin()

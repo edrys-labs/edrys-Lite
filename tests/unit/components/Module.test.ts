@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import Module from '../../../src/components/Module.vue';
 import { activeTheme, setDesign } from '../../../src/ts/Theme';
+import { i18n } from '../../setup';
 
 describe('Module Component', () => {
   let wrapper: any;
@@ -176,6 +177,19 @@ describe('Module Component', () => {
 
     setDesign('standard');
     activeTheme.value = 'light';
+  });
+
+  test('sends the language with the update and again when the user picks another', async () => {
+    i18n.global.locale.value = 'de';
+    wrapper = createWrapper();
+    await wrapper.find('iframe').trigger('load');
+    expect(mockPostMessage.mock.lastCall[0]).toMatchObject({ event: 'update', language: 'de' });
+
+    mockPostMessage.mockClear();
+    i18n.global.locale.value = 'ar';
+    await nextTick();
+    expect(mockPostMessage).toHaveBeenCalledWith({ event: 'language', language: 'ar' }, 'https://example.com');
+    i18n.global.locale.value = 'en';
   });
 
   test('sends no theme before the frame has loaded', async () => {

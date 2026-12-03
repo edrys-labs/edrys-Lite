@@ -284,6 +284,48 @@ describe('edrys.ts (module API bridge)', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
+  test('defaults to en and takes the language from the update onto <html lang>', () => {
+    expect(window['Edrys'].language).toBe('en');
+    sendInitialUpdate({ language: 'de' });
+
+    expect(window['Edrys'].language).toBe('de');
+    expect(document.documentElement.lang).toBe('de');
+    expect(document.documentElement.dir).toBe('');
+  });
+
+  test('a language event switches the language and calls onLanguage once per change', () => {
+    const changed = vi.fn();
+    window['Edrys'].onLanguage(changed);
+    sendInitialUpdate({ language: 'en' });
+
+    sendFromParent({ event: 'language', language: 'ar' });
+    sendFromParent({ event: 'language', language: 'ar' });
+    sendInitialUpdate({ language: 'ar' });
+
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledWith('ar');
+  });
+
+  test('ignores bad languages, languages from other windows, and updates without one', () => {
+    sendInitialUpdate({ language: 'uk' });
+    const changed = vi.fn();
+    const stop = window['Edrys'].onLanguage(changed);
+
+    for (const bad of ['"><script>', 'english', '', 42, null]) {
+      sendFromParent({ event: 'language', language: bad });
+    }
+    sendFromParent({ event: 'language', language: 'es' }, 'null', childFrameWindow());
+    sendInitialUpdate({});
+    expect(window['Edrys'].language).toBe('uk');
+    expect(document.documentElement.lang).toBe('uk');
+    expect(changed).not.toHaveBeenCalled();
+
+    stop();
+    sendFromParent({ event: 'language', language: 'es' });
+    expect(window['Edrys'].language).toBe('es');
+    expect(changed).not.toHaveBeenCalled();
+  });
+
   test("sets the class design's accent on <html> and clears it when none or a bad one comes", () => {
     const style = document.documentElement.style;
     const accent = () => [style.getPropertyValue('--edrys-primary'), style.getPropertyValue('--edrys-on-primary')];
@@ -316,7 +358,7 @@ describe('edrys.ts (module API bridge)', () => {
     sendFromParent({ event: 'theme', theme: 'light', accent: { primary: '#abcdef', onPrimary: '#000000' } });
     expect(seen).toBe('#abcdef');
 
-    // an update without one (Standard, or an older edrys-Lite) clears it too
+    // an update without one (the Standard design) clears it too
     sendFromParent({ event: 'theme', theme: 'dark', accent: { primary: '#123456', onPrimary: '#ffffff' } });
     sendInitialUpdate({ theme: 'dark' });
     expect(accent()).toEqual(['', '']);
